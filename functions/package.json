@@ -1,0 +1,17 @@
+{
+  "name": "koinonia-youversion-proxy",
+  "description": "Secure Firebase Cloud Functions backend proxy for YouVersion Platform API (YVP_APP_KEY stored exclusively in Firebase Functions Secrets)",
+  "version": "1.0.0",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test index.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}

@@ -1,0 +1,582 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- ENTITY VALIDATORS ---
+
+    function isValidUserPrivate(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.displayName, 1, 80) &&
+             isOptionalBoundedString(data, 'email', 200) &&
+             isOptionalBoundedString(data, 'photoUrl', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.displayName, 1, 80) &&
+             isOptionalBoundedString(data, 'photoUrl', 500) &&
+             isOptionalBoundedString(data, 'bio', 300) &&
+             isOptionalBoundedString(data, 'favoriteVerse', 200) &&
+             isOptionalBoundedString(data, 'churchName', 120) &&
+             data.visibility == 'public' &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.prayersOfferedCount is int && data.prayersOfferedCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBibleHighlight(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.verseKey, 3, 80) &&
+             isBoundedString(data.book, 1, 40) &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             isBoundedString(data.translation, 2, 16) &&
+             isBoundedString(data.colorName, 2, 24) &&
+             isBoundedString(data.verseText, 1, 1500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBibleBookmark(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.verseKey, 3, 80) &&
+             isBoundedString(data.book, 1, 40) &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             isBoundedString(data.translation, 2, 16) &&
+             isBoundedString(data.verseText, 1, 1500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBibleNote(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.verseKey, 3, 80) &&
+             isBoundedString(data.book, 1, 40) &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             isBoundedString(data.title, 1, 120) &&
+             isBoundedString(data.body, 1, 2000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReadingPlanProgress(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.planId, 1, 80) &&
+             isBoundedString(data.title, 1, 120) &&
+             data.completedDays is list && data.completedDays.size() <= 365 &&
+             (data.completedDays.size() == 0 || data.completedDays[0] is int) &&
+             data.totalDays is int && data.totalDays >= 1 && data.totalDays <= 365 &&
+             data.currentDay is int && data.currentDay >= 1 && data.currentDay <= 365 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrayerRequest(data) {
+      return isBoundedString(data.authorId, 1, 128) &&
+             isBoundedString(data.authorName, 1, 80) &&
+             isOptionalBoundedString(data, 'authorPhotoUrl', 500) &&
+             isBoundedString(data.title, 1, 120) &&
+             isBoundedString(data.body, 1, 1500) &&
+             isBoundedString(data.category, 1, 40) &&
+             isOptionalBoundedString(data, 'communityId', 128) &&
+             (data.visibility == 'public' || data.visibility == 'private') &&
+             data.answered is bool &&
+             isOptionalBoundedString(data, 'praiseNote', 1000) &&
+             data.prayedCount is int && data.prayedCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommunity(data) {
+      return isBoundedString(data.ownerId, 1, 128) &&
+             isBoundedString(data.ownerName, 1, 80) &&
+             isBoundedString(data.name, 2, 100) &&
+             isBoundedString(data.description, 2, 600) &&
+             isBoundedString(data.category, 2, 40) &&
+             data.visibility == 'public' &&
+             data.memberCount is int && data.memberCount >= 1 &&
+             isValidStringList(data.memberUids, 50) &&
+             isOptionalBoundedString(data, 'announcement', 500) &&
+             isOptionalBoundedString(data, 'studyFocus', 200) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFellowshipEvent(data) {
+      return isBoundedString(data.hostId, 1, 128) &&
+             isBoundedString(data.hostName, 1, 80) &&
+             isBoundedString(data.title, 2, 120) &&
+             isBoundedString(data.description, 2, 800) &&
+             isBoundedString(data.category, 2, 40) &&
+             isOptionalBoundedString(data, 'communityId', 128) &&
+             isBoundedString(data.locationOrLink, 1, 200) &&
+             isOptionalBoundedString(data, 'meetingCode', 32) &&
+             isBoundedString(data.eventTimeLabel, 1, 80) &&
+             data.visibility == 'public' &&
+             data.rsvpCount is int && data.rsvpCount >= 0 &&
+             isValidStringList(data.rsvpUids, 100) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFellowshipMeeting(data) {
+      return isBoundedString(data.hostId, 1, 128) &&
+             isBoundedString(data.hostName, 1, 80) &&
+             isBoundedString(data.title, 2, 120) &&
+             isBoundedString(data.meetingType, 2, 40) &&
+             isBoundedString(data.meetingCode, 4, 24) &&
+             isOptionalBoundedString(data, 'communityId', 128) &&
+             (data.status == 'active' || data.status == 'ended') &&
+             data.recording is bool &&
+             data.screenSharing is bool &&
+             isOptionalBoundedString(data, 'sharedVerseRef', 100) &&
+             isOptionalBoundedString(data, 'sharedVerseText', 1500) &&
+             isValidStringList(data.participantUids, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeetingParticipant(data) {
+      return isBoundedString(data.userId, 1, 128) &&
+             isBoundedString(data.displayName, 1, 80) &&
+             isOptionalBoundedString(data, 'photoUrl', 500) &&
+             isBoundedString(data.meetingId, 1, 128) &&
+             data.micMuted is bool &&
+             data.cameraOn is bool &&
+             data.handRaised is bool &&
+             data.hostRole is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeetingMessage(data) {
+      return isBoundedString(data.meetingId, 1, 128) &&
+             isBoundedString(data.senderId, 1, 128) &&
+             isBoundedString(data.senderName, 1, 80) &&
+             isBoundedString(data.text, 1, 1000) &&
+             isOptionalBoundedString(data, 'verseRef', 100) &&
+             isOptionalBoundedString(data, 'verseText', 1500) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChatRoom(data) {
+      return isBoundedString(data.title, 1, 100) &&
+             isBoundedString(data.chatType, 2, 32) &&
+             isBoundedString(data.creatorId, 1, 128) &&
+             isValidStringList(data.memberUids, 50) &&
+             data.memberUids.size() >= 1 &&
+             isBoundedString(data.lastMessage, 0, 500) &&
+             isBoundedString(data.lastSenderName, 0, 80) &&
+             isOptionalBoundedString(data, 'linkedMeetingCode', 24) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return isBoundedString(data.chatId, 1, 128) &&
+             isBoundedString(data.senderId, 1, 128) &&
+             isBoundedString(data.senderName, 1, 80) &&
+             isOptionalBoundedString(data, 'senderPhotoUrl', 500) &&
+             isValidStringList(data.memberUids, 50) &&
+             data.messageType in ['text', 'verse', 'image', 'voice', 'document'] &&
+             isBoundedString(data.text, 0, 2000) &&
+             isOptionalBoundedString(data, 'verseRef', 100) &&
+             isOptionalBoundedString(data, 'verseText', 1500) &&
+             isOptionalBoundedString(data, 'attachmentLabel', 200) &&
+             (!('voiceDurationSec' in data) || (data.voiceDurationSec is int && data.voiceDurationSec >= 0 && data.voiceDurationSec <= 3600)) &&
+             isOptionalBoundedString(data, 'replyToId', 128) &&
+             isOptionalBoundedString(data, 'replyPreview', 200) &&
+             isValidStringList(data.reactions, 30) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChristianVideo(data) {
+      return isBoundedString(data.creatorId, 1, 128) &&
+             isBoundedString(data.creatorName, 1, 80) &&
+             isBoundedString(data.title, 2, 120) &&
+             isBoundedString(data.description, 0, 1000) &&
+             isBoundedString(data.category, 2, 40) &&
+             isBoundedString(data.durationLabel, 1, 24) &&
+             data.shortForm is bool &&
+             isBoundedString(data.thumbnailKey, 1, 64) &&
+             isOptionalBoundedString(data, 'mediaUrl', 500) &&
+             data.visibility == 'public' &&
+             data.viewsCount is int && data.viewsCount >= 0 &&
+             data.amenCount is int && data.amenCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLivestreamSession(data) {
+      return isBoundedString(data.hostId, 1, 128) &&
+             isBoundedString(data.hostName, 1, 80) &&
+             isBoundedString(data.title, 2, 120) &&
+             isBoundedString(data.category, 2, 40) &&
+             data.visibility == 'public' &&
+             data.live is bool &&
+             data.viewerCount is int && data.viewerCount >= 0 &&
+             data.amenCount is int && data.amenCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLivestreamMessage(data) {
+      return isBoundedString(data.streamId, 1, 128) &&
+             isBoundedString(data.senderId, 1, 128) &&
+             isBoundedString(data.senderName, 1, 80) &&
+             isBoundedString(data.text, 1, 500) &&
+             data.messageKind in ['chat', 'prayer', 'amen'] &&
+             data.visibility == 'public' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserPrivate(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserPrivate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /highlights/{highlightId} {
+        allow get: if isValidId(highlightId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(highlightId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'verseKey', 'book', 'chapter', 'verse', 'translation', 'colorName', 'verseText', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'verseKey', 'book', 'chapter', 'verse', 'translation', 'colorName', 'verseText', 'createdAt', 'updatedAt']) &&
+                         isValidBibleHighlight(incoming());
+        allow update: if isValidId(highlightId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBibleHighlight(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['colorName', 'translation', 'verseText', 'updatedAt']);
+        allow delete: if isValidId(highlightId) && isOwner(userId);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(bookmarkId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'verseKey', 'book', 'chapter', 'verse', 'translation', 'verseText', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'verseKey', 'book', 'chapter', 'verse', 'translation', 'verseText', 'createdAt', 'updatedAt']) &&
+                         isValidBibleBookmark(incoming());
+        allow update: if isValidId(bookmarkId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBibleBookmark(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['translation', 'verseText', 'updatedAt']);
+        allow delete: if isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(noteId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'verseKey', 'book', 'chapter', 'verse', 'title', 'body', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'verseKey', 'book', 'chapter', 'verse', 'title', 'body', 'createdAt', 'updatedAt']) &&
+                         isValidBibleNote(incoming());
+        allow update: if isValidId(noteId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBibleNote(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'updatedAt']);
+        allow delete: if isValidId(noteId) && isOwner(userId);
+      }
+
+      match /reading_plans/{planId} {
+        allow get: if isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(planId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'planId', 'title', 'completedDays', 'totalDays', 'currentDay', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'planId', 'title', 'completedDays', 'totalDays', 'currentDay', 'createdAt', 'updatedAt']) &&
+                         isValidReadingPlanProgress(incoming());
+        allow update: if isValidId(planId) && isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidReadingPlanProgress(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completedDays', 'currentDay', 'updatedAt']);
+        allow delete: if isValidId(planId) && isOwner(userId);
+      }
+    }
+
+    match /public_profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && existing().visibility == 'public';
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'visibility', 'followersCount', 'followingCount', 'prayersOfferedCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'bio', 'favoriteVerse', 'churchName', 'visibility', 'followersCount', 'followingCount', 'prayersOfferedCount', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+      allow update: if isValidId(userId) && isSignedIn() &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPublicProfile(incoming()) && (
+                         (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'bio', 'favoriteVerse', 'churchName', 'followingCount', 'prayersOfferedCount', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) && (incoming().followersCount == existing().followersCount + 1 || incoming().followersCount == existing().followersCount - 1))
+                       );
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /prayers/{prayerId} {
+      allow get: if isValidId(prayerId) && isSignedIn() && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow create: if isValidId(prayerId) && isSignedIn() &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'title', 'body', 'category', 'visibility', 'answered', 'prayedCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'title', 'body', 'category', 'communityId', 'visibility', 'answered', 'praiseNote', 'prayedCount', 'createdAt', 'updatedAt']) &&
+                       isValidPrayerRequest(incoming());
+      allow update: if isValidId(prayerId) && isSignedIn() &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPrayerRequest(incoming()) && (
+                         (existing().authorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'visibility', 'answered', 'praiseNote', 'updatedAt'])) ||
+                         (existing().visibility == 'public' && incoming().diff(existing()).affectedKeys().hasOnly(['prayedCount', 'updatedAt']) && incoming().prayedCount == existing().prayedCount + 1)
+                       );
+      allow delete: if isValidId(prayerId) && isSignedIn() && existing().authorId == request.auth.uid;
+    }
+
+    match /communities/{communityId} {
+      allow get: if isValidId(communityId) && isSignedIn() && (existing().visibility == 'public' || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (existing().visibility == 'public' || request.auth.uid in existing().memberUids);
+      allow create: if isValidId(communityId) && isSignedIn() &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'name', 'description', 'category', 'visibility', 'memberCount', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'name', 'description', 'category', 'visibility', 'memberCount', 'memberUids', 'announcement', 'studyFocus', 'createdAt', 'updatedAt']) &&
+                       isValidCommunity(incoming());
+      allow update: if isValidId(communityId) && isSignedIn() &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCommunity(incoming()) && (
+                         (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'announcement', 'studyFocus', 'memberCount', 'memberUids', 'updatedAt'])) ||
+                         (existing().visibility == 'public' && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'memberUids', 'updatedAt']))
+                       );
+      allow delete: if isValidId(communityId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (existing().visibility == 'public' || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().visibility == 'public' || existing().hostId == request.auth.uid);
+      allow create: if isValidId(eventId) && isSignedIn() &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'description', 'category', 'locationOrLink', 'eventTimeLabel', 'visibility', 'rsvpCount', 'rsvpUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'description', 'category', 'communityId', 'locationOrLink', 'meetingCode', 'eventTimeLabel', 'visibility', 'rsvpCount', 'rsvpUids', 'createdAt', 'updatedAt']) &&
+                       isValidFellowshipEvent(incoming());
+      allow update: if isValidId(eventId) && isSignedIn() &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFellowshipEvent(incoming()) && (
+                         (existing().hostId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'locationOrLink', 'meetingCode', 'eventTimeLabel', 'rsvpCount', 'rsvpUids', 'updatedAt'])) ||
+                         (existing().visibility == 'public' && incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'rsvpUids', 'updatedAt']))
+                       );
+      allow delete: if isValidId(eventId) && isSignedIn() && existing().hostId == request.auth.uid;
+    }
+
+    match /meetings/{meetingId} {
+      allow get: if isValidId(meetingId) && isSignedIn() && (existing().status == 'active' || existing().hostId == request.auth.uid || request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() && (existing().status == 'active' || existing().hostId == request.auth.uid);
+      allow create: if isValidId(meetingId) && isSignedIn() &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'meetingType', 'meetingCode', 'status', 'recording', 'screenSharing', 'participantUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'meetingType', 'meetingCode', 'communityId', 'status', 'recording', 'screenSharing', 'sharedVerseRef', 'sharedVerseText', 'participantUids', 'createdAt', 'updatedAt']) &&
+                       isValidFellowshipMeeting(incoming());
+      allow update: if isValidId(meetingId) && isSignedIn() &&
+                       existing().status == 'active' &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().meetingCode == existing().meetingCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFellowshipMeeting(incoming()) && (
+                         (existing().hostId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'recording', 'screenSharing', 'sharedVerseRef', 'sharedVerseText', 'participantUids', 'updatedAt'])) ||
+                         (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['sharedVerseRef', 'sharedVerseText', 'participantUids', 'screenSharing', 'updatedAt']))
+                       );
+      allow delete: if isValidId(meetingId) && isSignedIn() && existing().hostId == request.auth.uid;
+
+      match /participants/{participantUid} {
+        allow get: if isValidId(participantUid) && isSignedIn();
+        allow list: if isSignedIn() && existing().meetingId == meetingId;
+        allow create: if isValidId(participantUid) && isOwner(participantUid) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().meetingId == meetingId &&
+                         exists(/databases/$(database)/documents/meetings/$(meetingId)) &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'meetingId', 'micMuted', 'cameraOn', 'handRaised', 'hostRole', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'photoUrl', 'meetingId', 'micMuted', 'cameraOn', 'handRaised', 'hostRole', 'createdAt', 'updatedAt']) &&
+                         isValidMeetingParticipant(incoming());
+        allow update: if isValidId(participantUid) && isSignedIn() &&
+                         incoming().userId == existing().userId &&
+                         incoming().meetingId == existing().meetingId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidMeetingParticipant(incoming()) && (
+                           (isOwner(participantUid) && incoming().diff(existing()).affectedKeys().hasOnly(['micMuted', 'cameraOn', 'handRaised', 'updatedAt'])) ||
+                           (get(/databases/$(database)/documents/meetings/$(meetingId)).data.hostId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['micMuted', 'updatedAt']))
+                         );
+        allow delete: if isValidId(participantUid) && isSignedIn() && (isOwner(participantUid) || get(/databases/$(database)/documents/meetings/$(meetingId)).data.hostId == request.auth.uid);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isSignedIn() && existing().meetingId == meetingId;
+        allow list: if isSignedIn() && existing().meetingId == meetingId;
+        allow create: if isValidId(messageId) && isSignedIn() &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().meetingId == meetingId &&
+                         exists(/databases/$(database)/documents/meetings/$(meetingId)) &&
+                         incoming().keys().hasAll(['meetingId', 'senderId', 'senderName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['meetingId', 'senderId', 'senderName', 'text', 'verseRef', 'verseText', 'createdAt']) &&
+                         isValidMeetingMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+      allow create: if isValidId(chatId) && isSignedIn() &&
+                       incoming().creatorId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['title', 'chatType', 'creatorId', 'memberUids', 'lastMessage', 'lastSenderName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'chatType', 'creatorId', 'memberUids', 'lastMessage', 'lastSenderName', 'linkedMeetingCode', 'createdAt', 'updatedAt']) &&
+                       isValidChatRoom(incoming());
+      allow update: if isValidId(chatId) && isSignedIn() &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'memberUids', 'lastMessage', 'lastSenderName', 'linkedMeetingCode', 'updatedAt']);
+      allow delete: if isValidId(chatId) && isSignedIn() && existing().creatorId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isSignedIn() && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isValidId(messageId) && isSignedIn() &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().chatId == chatId &&
+                         request.auth.uid in incoming().memberUids &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids &&
+                         incoming().keys().hasAll(['chatId', 'senderId', 'senderName', 'memberUids', 'messageType', 'text', 'reactions', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['chatId', 'senderId', 'senderName', 'senderPhotoUrl', 'memberUids', 'messageType', 'text', 'verseRef', 'verseText', 'attachmentLabel', 'voiceDurationSec', 'replyToId', 'replyPreview', 'reactions', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming());
+        allow update: if isValidId(messageId) && isSignedIn() &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().chatId == existing().chatId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'updatedAt']);
+        allow delete: if isValidId(messageId) && isSignedIn() && existing().senderId == request.auth.uid;
+      }
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && isSignedIn() && (existing().visibility == 'public' || existing().creatorId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().visibility == 'public' || existing().creatorId == request.auth.uid);
+      allow create: if isValidId(videoId) && isSignedIn() &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().keys().hasAll(['creatorId', 'creatorName', 'title', 'description', 'category', 'durationLabel', 'shortForm', 'thumbnailKey', 'visibility', 'viewsCount', 'amenCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['creatorId', 'creatorName', 'title', 'description', 'category', 'durationLabel', 'shortForm', 'thumbnailKey', 'mediaUrl', 'visibility', 'viewsCount', 'amenCount', 'createdAt', 'updatedAt']) &&
+                       isValidChristianVideo(incoming());
+      allow update: if isValidId(videoId) && isSignedIn() &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidChristianVideo(incoming()) && (
+                         (existing().creatorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'durationLabel', 'updatedAt'])) ||
+                         (existing().visibility == 'public' && incoming().diff(existing()).affectedKeys().hasOnly(['viewsCount', 'amenCount', 'updatedAt']))
+                       );
+      allow delete: if isValidId(videoId) && isSignedIn() && existing().creatorId == request.auth.uid;
+    }
+
+    match /livestreams/{streamId} {
+      allow get: if isValidId(streamId) && isSignedIn() && (existing().visibility == 'public' || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().visibility == 'public' || existing().hostId == request.auth.uid);
+      allow create: if isValidId(streamId) && isSignedIn() &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'hostName', 'title', 'category', 'visibility', 'live', 'viewerCount', 'amenCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'hostName', 'title', 'category', 'visibility', 'live', 'viewerCount', 'amenCount', 'createdAt', 'updatedAt']) &&
+                       isValidLivestreamSession(incoming());
+      allow update: if isValidId(streamId) && isSignedIn() &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidLivestreamSession(incoming()) && (
+                         (existing().hostId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'live', 'viewerCount', 'amenCount', 'updatedAt'])) ||
+                         (existing().visibility == 'public' && existing().live == true && incoming().diff(existing()).affectedKeys().hasOnly(['viewerCount', 'amenCount', 'updatedAt']))
+                       );
+      allow delete: if isValidId(streamId) && isSignedIn() && existing().hostId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isSignedIn() && existing().visibility == 'public';
+        allow list: if isSignedIn() && existing().visibility == 'public';
+        allow create: if isValidId(messageId) && isSignedIn() &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().streamId == streamId &&
+                         incoming().visibility == 'public' &&
+                         exists(/databases/$(database)/documents/livestreams/$(streamId)) &&
+                         incoming().keys().hasAll(['streamId', 'senderId', 'senderName', 'text', 'messageKind', 'visibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['streamId', 'senderId', 'senderName', 'text', 'messageKind', 'visibility', 'createdAt']) &&
+                         isValidLivestreamMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+  }
+}

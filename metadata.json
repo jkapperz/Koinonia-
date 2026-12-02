@@ -1,0 +1,6 @@
+{
+  "name": "Koinonia",
+  "description": "All-in-one Christian Bible, prayer, communities, and live video fellowship platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

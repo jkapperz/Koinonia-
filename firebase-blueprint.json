@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account record isolating PII such as email.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Christian community profile visible to signed-in believers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string" },
+        "favoriteVerse": { "type": "string" },
+        "churchName": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "prayersOfferedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "visibility", "followersCount", "followingCount", "prayersOfferedCount", "createdAt", "updatedAt"]
+    },
+    "BibleHighlight": {
+      "title": "BibleHighlight",
+      "description": "User verse highlight color saved across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "verseKey": { "type": "string" },
+        "book": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "translation": { "type": "string" },
+        "colorName": { "type": "string" },
+        "verseText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "verseKey", "book", "chapter", "verse", "translation", "colorName", "verseText", "createdAt", "updatedAt"]
+    },
+    "BibleBookmark": {
+      "title": "BibleBookmark",
+      "description": "User bookmarked Bible verse.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "verseKey": { "type": "string" },
+        "book": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "translation": { "type": "string" },
+        "verseText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "verseKey", "book", "chapter", "verse", "translation", "verseText", "createdAt", "updatedAt"]
+    },
+    "BibleNote": {
+      "title": "BibleNote",
+      "description": "Personal Bible study note attached to a verse.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "verseKey": { "type": "string" },
+        "book": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "verseKey", "book", "chapter", "verse", "title", "body", "createdAt", "updatedAt"]
+    },
+    "ReadingPlanProgress": {
+      "title": "ReadingPlanProgress",
+      "description": "User progress in a Bible reading or study plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planId": { "type": "string" },
+        "title": { "type": "string" },
+        "completedDays": { "type": "array" },
+        "totalDays": { "type": "integer" },
+        "currentDay": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "title", "completedDays", "totalDays", "currentDay", "createdAt", "updatedAt"]
+    },
+    "PrayerRequest": {
+      "title": "PrayerRequest",
+      "description": "Prayer request shared with the fellowship community.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorPhotoUrl": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "communityId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "answered": { "type": "boolean" },
+        "praiseNote": { "type": "string" },
+        "prayedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "title", "body", "category", "visibility", "answered", "prayedCount", "createdAt", "updatedAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Christian church, ministry, study, or prayer community.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "memberCount": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "announcement": { "type": "string" },
+        "studyFocus": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "name", "description", "category", "visibility", "memberCount", "memberUids", "createdAt", "updatedAt"]
+    },
+    "FellowshipEvent": {
+      "title": "FellowshipEvent",
+      "description": "Church or ministry event with RSVP and direct join support.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "communityId": { "type": "string" },
+        "locationOrLink": { "type": "string" },
+        "meetingCode": { "type": "string" },
+        "eventTimeLabel": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "rsvpCount": { "type": "integer" },
+        "rsvpUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "description", "category", "locationOrLink", "eventTimeLabel", "visibility", "rsvpCount", "rsvpUids", "createdAt", "updatedAt"]
+    },
+    "FellowshipMeeting": {
+      "title": "FellowshipMeeting",
+      "description": "Video and voice Christian fellowship meeting room.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "meetingType": { "type": "string" },
+        "meetingCode": { "type": "string" },
+        "communityId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "ended"] },
+        "recording": { "type": "boolean" },
+        "screenSharing": { "type": "boolean" },
+        "sharedVerseRef": { "type": "string" },
+        "sharedVerseText": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "meetingType", "meetingCode", "status", "recording", "screenSharing", "participantUids", "createdAt", "updatedAt"]
+    },
+    "MeetingParticipant": {
+      "title": "MeetingParticipant",
+      "description": "Live participant state inside a fellowship meeting.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "meetingId": { "type": "string" },
+        "micMuted": { "type": "boolean" },
+        "cameraOn": { "type": "boolean" },
+        "handRaised": { "type": "boolean" },
+        "hostRole": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "meetingId", "micMuted", "cameraOn", "handRaised", "hostRole", "createdAt", "updatedAt"]
+    },
+    "MeetingMessage": {
+      "title": "MeetingMessage",
+      "description": "In-meeting chat or shared Bible verse message.",
+      "type": "object",
+      "properties": {
+        "meetingId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "verseRef": { "type": "string" },
+        "verseText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["meetingId", "senderId", "senderName", "text", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Private, group, ministry, or prayer chat thread.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "chatType": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastSenderName": { "type": "string" },
+        "linkedMeetingCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "chatType", "creatorId", "memberUids", "lastMessage", "lastSenderName", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message in a Christian chat supporting verses, media, voice, documents, replies, and reactions.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhotoUrl": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["text", "verse", "image", "voice", "document"] },
+        "text": { "type": "string" },
+        "verseRef": { "type": "string" },
+        "verseText": { "type": "string" },
+        "attachmentLabel": { "type": "string" },
+        "voiceDurationSec": { "type": "integer" },
+        "replyToId": { "type": "string" },
+        "replyPreview": { "type": "string" },
+        "reactions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "senderName", "memberUids", "messageType", "text", "reactions", "createdAt", "updatedAt"]
+    },
+    "ChristianVideo": {
+      "title": "ChristianVideo",
+      "description": "Christian sermon, Bible study, worship, testimony, or short-form video.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "durationLabel": { "type": "string" },
+        "shortForm": { "type": "boolean" },
+        "thumbnailKey": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "viewsCount": { "type": "integer" },
+        "amenCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "creatorName", "title", "description", "category", "durationLabel", "shortForm", "thumbnailKey", "visibility", "viewsCount", "amenCount", "createdAt", "updatedAt"]
+    },
+    "LivestreamSession": {
+      "title": "LivestreamSession",
+      "description": "Live Christian worship, sermon, Bible study, or prayer broadcast.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "live": { "type": "boolean" },
+        "viewerCount": { "type": "integer" },
+        "amenCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "category", "visibility", "live", "viewerCount", "amenCount", "createdAt", "updatedAt"]
+    },
+    "LivestreamMessage": {
+      "title": "LivestreamMessage",
+      "description": "Live stream chat, reaction, or prayer request.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "messageKind": { "type": "string", "enum": ["chat", "prayer", "amen"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "senderId", "senderName", "text", "messageKind", "visibility", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user account record."
+    },
+    "/public_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public Christian profile."
+    },
+    "/users/{userId}/highlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/BibleHighlight" },
+      "description": "User Bible highlights."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BibleBookmark" },
+      "description": "User Bible bookmarks."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/BibleNote" },
+      "description": "User Bible study notes."
+    },
+    "/users/{userId}/reading_plans/{planId}": {
+      "schema": { "$ref": "#/entities/ReadingPlanProgress" },
+      "description": "User Bible reading plan progress."
+    },
+    "/prayers/{prayerId}": {
+      "schema": { "$ref": "#/entities/PrayerRequest" },
+      "description": "Fellowship prayer requests."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Christian communities and ministries."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/FellowshipEvent" },
+      "description": "Church and ministry events."
+    },
+    "/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/FellowshipMeeting" },
+      "description": "Video and voice fellowship rooms."
+    },
+    "/meetings/{meetingId}/participants/{participantUid}": {
+      "schema": { "$ref": "#/entities/MeetingParticipant" },
+      "description": "Participants in an active fellowship room."
+    },
+    "/meetings/{meetingId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MeetingMessage" },
+      "description": "In-meeting chat and shared verses."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Christian chat threads."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a Christian chat thread."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/ChristianVideo" },
+      "description": "Christian video content library."
+    },
+    "/livestreams/{streamId}": {
+      "schema": { "$ref": "#/entities/LivestreamSession" },
+      "description": "Live Christian broadcasts."
+    },
+    "/livestreams/{streamId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/LivestreamMessage" },
+      "description": "Live stream chat and prayer requests."
+    }
+  }
+}
